@@ -42,6 +42,16 @@ python pretrain.py  # uses configs/pretrain_zinc.yaml
 # Supervised GNN baseline (same architecture, same splits)
 python baseline.py --target CHEMBL251
 
+# Fingerprint baseline (ECFP + Random Forest / Gradient Boosting) — CPU only,
+# ~20s for the full few-shot sweep, reuses the exact same split
+python fingerprint_baseline.py --target CHEMBL251 \
+  --save-json results/fingerprint_baseline.json
+python fingerprint_baseline.py --model gbm \
+  --save-json results/fingerprint_baseline_gbm.json
+
+# Comparison table across every method evaluated on CHEMBL251
+python scripts/comparer_methodes.py [--metrique rmse] [--markdown]
+
 # Few-shot evaluation: Bio-JEPA frozen encoder vs GNN from scratch
 python few_shot_eval.py \
   --checkpoint checkpoints/best_model.pt \
@@ -81,6 +91,7 @@ python app.py
 
 ### Evaluation
 - **`evaluation/metrics.py`**: `SondeMLP` (2-layer MLP probe on frozen embeddings) + `evaluer_sonde_mlp()` + `calculer_metriques()` (Pearson r, Spearman ρ, RMSE, MAE)
+- **`fingerprint_baseline.py`**: ECFP (Morgan) + RandomForest/GradientBoosting under the *same* few-shot protocol. `split_identique()` replays `torch.randperm` with the same seed, so the test set is bit-for-bit the one `few_shot_eval.py` uses (asserted in `tests/`, and `--verifier-split` cross-checks against `creer_dataloaders` at runtime). No GPU, no checkpoint.
 - **`evaluation/results_io.py`**: canonical v2 schema for `results/*.json` — `construire_resultats()`, `sauver_resultats()`, `charger_resultats()` (auto-migrates legacy formats), `extraire_courbe()`, `construire_provenance()`
 - For inference, use `model.encode(batch, encoder='target')` — returns L2-normalized embeddings
 
@@ -121,5 +132,24 @@ N, means, stds = extraire_courbe('results/few_shot_1000ep.json', 'bio_jepa')
 - Writing results: `construire_resultats()` + `sauver_resultats()`; every file carries a `provenance` block (git commit, dirty flag, timestamp, library versions) for reproducibility (thesis objective O1).
 - Top-level `bio_jepa` / `gnn_supervise` keys are kept as **deprecated aliases** of `methods[...]` so the Colab notebooks keep working.
 - `python scripts/migrer_resultats.py [--dry-run]` rewrites legacy files on disk; `python scripts/verifier_resultats.py [--strict]` validates everything in `results/` and is the check to run in CI.
+
+## Baseline results (CHEMBL251 / A2A, random 80/10/10 seed=42, 5 runs, Pearson r)
+
+| Method | N=10 | N=50 | N=100 | N=200 | N=500 | N=1000 |
+|---|---|---|---|---|---|---|
+| **ECFP4 + Random Forest** | **0.228** | **0.532** | **0.574** | **0.606** | **0.694** | **0.738** |
+| ECFP4 + Gradient Boosting | 0.125 | 0.523 | 0.542 | 0.574 | 0.663 | 0.715 |
+| GNN supervised | 0.063 | 0.345 | 0.457 | 0.528 | 0.656 | 0.708 |
+| Bio-JEPA (frozen + probe) | 0.045 | 0.130 | 0.174 | 0.278 | 0.464 | 0.540 |
+| MolCLR | 0.093 | 0.173 | 0.223 | 0.239 | 0.259 | 0.260 |
+| GraphMAE | 0.194 | 0.186 | 0.175 | 0.187 | 0.187 | 0.216 |
+| AttrMasking | 0.120 | 0.128 | 0.098 | 0.102 | 0.117 | 0.107 |
+
+**The fingerprint baseline wins at every N**, in 21 s of CPU against GPU-hours
+of pre-training. This is the central caveat for the thesis write-up (O4/O5):
+Bio-JEPA beats the other *SSL* methods from N ≥ 200, but neither it nor any
+frozen-encoder approach beats ECFP4+RF here. Do not state "pre-training helps"
+without this row in the table. Note this is still the *random* split — the
+scaffold split (O2) is the next thing that could change the ranking.
 
 **Still open on the data itself** (the schema work did not invent values): `few_shot_100ep.json` and `few_shot_transfer.json` were byte-identical before migration — one of the two runs was overwritten and must be regenerated. Their `provenance.avertissement` records this. Legacy files also have `spearman_r`/`rmse` set to `null` (never recorded) and some have `target: null`.
