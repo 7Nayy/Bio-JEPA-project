@@ -1,4 +1,7 @@
 {
+  "schema_version": 2,
+  "target": null,
+  "target_nom": null,
   "N_values": [
     10,
     50,
@@ -8,62 +11,276 @@
     1000
   ],
   "n_runs": 5,
-  "bio_jepa": [
-    {
-      "mean_r": 0.025600850209593774,
-      "std_r": 0.08218195234811654
-    },
-    {
-      "mean_r": 0.13019233644008638,
-      "std_r": 0.05425341532509449
-    },
-    {
-      "mean_r": 0.1739194080233574,
-      "std_r": 0.06823642767099145
-    },
-    {
-      "mean_r": 0.27750997245311737,
-      "std_r": 0.05370264298331184
-    },
-    {
-      "mean_r": 0.46586403250694275,
-      "std_r": 0.024980081762475327
-    },
-    {
-      "mean_r": 0.5386809527873992,
-      "std_r": 0.021792010845186137
-    }
-  ],
-  "gnn_supervise": [
-    {
-      "mean_r": 0.04862549416720867,
-      "std_r": 0.07359726002914638
-    },
-    {
-      "mean_r": 0.33297763764858246,
-      "std_r": 0.0764903520356093
-    },
-    {
-      "mean_r": 0.46041086316108704,
-      "std_r": 0.049211171208399
-    },
-    {
-      "mean_r": 0.5210216462612152,
-      "std_r": 0.02493643420524737
-    },
-    {
-      "mean_r": 0.6538346767425537,
-      "std_r": 0.010958648956864086
-    },
-    {
-      "mean_r": 0.7016357898712158,
-      "std_r": 0.009292945084692028
-    }
-  ],
+  "methods": {
+    "bio_jepa": [
+      {
+        "N": 10,
+        "pearson_r": {
+          "mean": 0.025600850209593774,
+          "std": 0.08218195234811654
+        },
+        "spearman_r": null,
+        "rmse": null,
+        "mae": null
+      },
+      {
+        "N": 50,
+        "pearson_r": {
+          "mean": 0.13019233644008638,
+          "std": 0.05425341532509449
+        },
+        "spearman_r": null,
+        "rmse": null,
+        "mae": null
+      },
+      {
+        "N": 100,
+        "pearson_r": {
+          "mean": 0.1739194080233574,
+          "std": 0.06823642767099145
+        },
+        "spearman_r": null,
+        "rmse": null,
+        "mae": null
+      },
+      {
+        "N": 200,
+        "pearson_r": {
+          "mean": 0.27750997245311737,
+          "std": 0.05370264298331184
+        },
+        "spearman_r": null,
+        "rmse": null,
+        "mae": null
+      },
+      {
+        "N": 500,
+        "pearson_r": {
+          "mean": 0.46586403250694275,
+          "std": 0.024980081762475327
+        },
+        "spearman_r": null,
+        "rmse": null,
+        "mae": null
+      },
+      {
+        "N": 1000,
+        "pearson_r": {
+          "mean": 0.5386809527873992,
+          "std": 0.021792010845186137
+        },
+        "spearman_r": null,
+        "rmse": null,
+        "mae": null
+      }
+    ],
+    "gnn_supervise": [
+      {
+        "N": 10,
+        "pearson_r": {
+          "mean": 0.04862549416720867,
+          "std": 0.07359726002914638
+        },
+        "spearman_r": null,
+        "rmse": null,
+        "mae": null
+      },
+      {
+        "N": 50,
+        "pearson_r": {
+          "mean": 0.33297763764858246,
+          "std": 0.0764903520356093
+        },
+        "spearman_r": null,
+        "rmse": null,
+        "mae": null
+      },
+      {
+        "N": 100,
+        "pearson_r": {
+          "mean": 0.46041086316108704,
+          "std": 0.049211171208399
+        },
+        "spearman_r": null,
+        "rmse": null,
+        "mae": null
+      },
+      {
+        "N": 200,
+        "pearson_r": {
+          "mean": 0.5210216462612152,
+          "std": 0.02493643420524737
+        },
+        "spearman_r": null,
+        "rmse": null,
+        "mae": null
+      },
+      {
+        "N": 500,
+        "pearson_r": {
+          "mean": 0.6538346767425537,
+          "std": 0.010958648956864086
+        },
+        "spearman_r": null,
+        "rmse": null,
+        "mae": null
+      },
+      {
+        "N": 1000,
+        "pearson_r": {
+          "mean": 0.7016357898712158,
+          "std": 0.009292945084692028
+        },
+        "spearman_r": null,
+        "rmse": null,
+        "mae": null
+      }
+    ]
+  },
   "config": {
     "checkpoint": "checkpoints/best_model.pt",
     "epochs_probe": 200,
     "epochs_supervised": 300,
     "seed": 42
-  }
+  },
+  "provenance": {
+    "schema_version": 2,
+    "genere_le": "2026-12-20T23:18:34+00:00",
+    "script": "evaluation/results_io.migrer_vers_v2",
+    "git_commit": "a420856",
+    "git_propre": false,
+    "versions": {
+      "python": "3.13.18",
+      "numpy": "2.5.3",
+      "rdkit": "2026.09.3",
+      "sklearn": "1.10.0"
+    },
+    "migre_depuis_schema": 1,
+    "fichier_origine": "results/few_shot_indomain.json",
+    "note": "Fichier hérité migré automatiquement. Les métriques Spearman et RMSE valent null : elles n'ont jamais été enregistrées par le script d'origine. La date et le commit ci-dessus sont ceux de la migration, pas du run."
+  },
+  "bio_jepa": [
+    {
+      "N": 10,
+      "pearson_r": {
+        "mean": 0.025600850209593774,
+        "std": 0.08218195234811654
+      },
+      "spearman_r": null,
+      "rmse": null,
+      "mae": null
+    },
+    {
+      "N": 50,
+      "pearson_r": {
+        "mean": 0.13019233644008638,
+        "std": 0.05425341532509449
+      },
+      "spearman_r": null,
+      "rmse": null,
+      "mae": null
+    },
+    {
+      "N": 100,
+      "pearson_r": {
+        "mean": 0.1739194080233574,
+        "std": 0.06823642767099145
+      },
+      "spearman_r": null,
+      "rmse": null,
+      "mae": null
+    },
+    {
+      "N": 200,
+      "pearson_r": {
+        "mean": 0.27750997245311737,
+        "std": 0.05370264298331184
+      },
+      "spearman_r": null,
+      "rmse": null,
+      "mae": null
+    },
+    {
+      "N": 500,
+      "pearson_r": {
+        "mean": 0.46586403250694275,
+        "std": 0.024980081762475327
+      },
+      "spearman_r": null,
+      "rmse": null,
+      "mae": null
+    },
+    {
+      "N": 1000,
+      "pearson_r": {
+        "mean": 0.5386809527873992,
+        "std": 0.021792010845186137
+      },
+      "spearman_r": null,
+      "rmse": null,
+      "mae": null
+    }
+  ],
+  "gnn_supervise": [
+    {
+      "N": 10,
+      "pearson_r": {
+        "mean": 0.04862549416720867,
+        "std": 0.07359726002914638
+      },
+      "spearman_r": null,
+      "rmse": null,
+      "mae": null
+    },
+    {
+      "N": 50,
+      "pearson_r": {
+        "mean": 0.33297763764858246,
+        "std": 0.0764903520356093
+      },
+      "spearman_r": null,
+      "rmse": null,
+      "mae": null
+    },
+    {
+      "N": 100,
+      "pearson_r": {
+        "mean": 0.46041086316108704,
+        "std": 0.049211171208399
+      },
+      "spearman_r": null,
+      "rmse": null,
+      "mae": null
+    },
+    {
+      "N": 200,
+      "pearson_r": {
+        "mean": 0.5210216462612152,
+        "std": 0.02493643420524737
+      },
+      "spearman_r": null,
+      "rmse": null,
+      "mae": null
+    },
+    {
+      "N": 500,
+      "pearson_r": {
+        "mean": 0.6538346767425537,
+        "std": 0.010958648956864086
+      },
+      "spearman_r": null,
+      "rmse": null,
+      "mae": null
+    },
+    {
+      "N": 1000,
+      "pearson_r": {
+        "mean": 0.7016357898712158,
+        "std": 0.009292945084692028
+      },
+      "spearman_r": null,
+      "rmse": null,
+      "mae": null
+    }
+  ]
 }

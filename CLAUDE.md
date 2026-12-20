@@ -81,6 +81,7 @@ python app.py
 
 ### Evaluation
 - **`evaluation/metrics.py`**: `SondeMLP` (2-layer MLP probe on frozen embeddings) + `evaluer_sonde_mlp()` + `calculer_metriques()` (Pearson r, Spearman ρ, RMSE, MAE)
+- **`evaluation/results_io.py`**: canonical v2 schema for `results/*.json` — `construire_resultats()`, `sauver_resultats()`, `charger_resultats()` (auto-migrates legacy formats), `extraire_courbe()`, `construire_provenance()`
 - For inference, use `model.encode(batch, encoder='target')` — returns L2-normalized embeddings
 
 ### Configs
@@ -110,4 +111,15 @@ Gradio app for non-technical presentations (no ML/chemistry jargon in the UI). L
 3. UMAP — serves the precomputed `results/umap_*.png` figures as-is.
 4. Drug repositioning — reads `results/repositioning_results.json` (FDA screening) into a table + bar chart.
 
-**Known issue in `results/few_shot_*.json`** (not fixed, just avoided in `app.py`): three of the six files (`few_shot_100ep.json`, `few_shot_indomain.json`, `few_shot_transfer.json`) use a different/older schema than the other three and will `KeyError` if parsed with the newer schema; `few_shot_100ep.json` and `few_shot_transfer.json` are byte-identical despite different names. If re-running `few_shot_eval.py` to regenerate these, standardize on the schema used by `few_shot_1000ep.json`.
+**Results schema** — every few-shot curve in `results/` now uses one canonical schema (v2), defined in `evaluation/results_io.py`. Never parse these files with raw `json.load`; use `charger_resultats()` / `extraire_courbe()`, which migrate the legacy formats transparently.
+
+```python
+from evaluation.results_io import extraire_courbe
+N, means, stds = extraire_courbe('results/few_shot_1000ep.json', 'bio_jepa')
+```
+
+- Writing results: `construire_resultats()` + `sauver_resultats()`; every file carries a `provenance` block (git commit, dirty flag, timestamp, library versions) for reproducibility (thesis objective O1).
+- Top-level `bio_jepa` / `gnn_supervise` keys are kept as **deprecated aliases** of `methods[...]` so the Colab notebooks keep working.
+- `python scripts/migrer_resultats.py [--dry-run]` rewrites legacy files on disk; `python scripts/verifier_resultats.py [--strict]` validates everything in `results/` and is the check to run in CI.
+
+**Still open on the data itself** (the schema work did not invent values): `few_shot_100ep.json` and `few_shot_transfer.json` were byte-identical before migration — one of the two runs was overwritten and must be regenerated. Their `provenance.avertissement` records this. Legacy files also have `spearman_r`/`rmse` set to `null` (never recorded) and some have `target: null`.

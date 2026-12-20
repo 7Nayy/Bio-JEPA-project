@@ -1,69 +1,173 @@
 {
-  "graphmae_fewshot": {
-    "10": {
-      "mean": 0.19434192776679993,
-      "std": 0.037620220333337784
-    },
-    "50": {
-      "mean": 0.1855628788471222,
-      "std": 0.021073564887046814
-    },
-    "100": {
-      "mean": 0.17525087296962738,
-      "std": 0.03519263118505478
-    },
-    "200": {
-      "mean": 0.18710607290267944,
-      "std": 0.020965971052646637
-    },
-    "500": {
-      "mean": 0.1872839778661728,
-      "std": 0.03569059073925018
-    },
-    "1000": {
-      "mean": 0.21640565991401672,
-      "std": 0.034767068922519684
-    }
-  },
-  "molclr_fewshot": {
-    "10": {
-      "mean": 0.09321864694356918,
-      "std": 0.13896586000919342
-    },
-    "50": {
-      "mean": 0.17305989563465118,
-      "std": 0.09089931845664978
-    },
-    "100": {
-      "mean": 0.22285182774066925,
-      "std": 0.08768806606531143
-    },
-    "200": {
-      "mean": 0.23910745978355408,
-      "std": 0.08222723007202148
-    },
-    "500": {
-      "mean": 0.25889819860458374,
-      "std": 0.031230267137289047
-    },
-    "1000": {
-      "mean": 0.2598242163658142,
-      "std": 0.030119743198156357
-    }
-  },
-  "protocol": {
-    "pretrain_dataset": "ZINC250k",
-    "pretrain_epochs": 100,
-    "eval_dataset": "ChEMBL251 (A2A)",
-    "n_runs": 5,
-    "probe": "MLP gel\u00e9e (frozen encoder)",
-    "N_values": [
-      10,
-      50,
-      100,
-      200,
-      500,
-      1000
+  "schema_version": 2,
+  "target": "CHEMBL251",
+  "target_nom": "ChEMBL251 (A2A)",
+  "N_values": [
+    10,
+    50,
+    100,
+    200,
+    500,
+    1000
+  ],
+  "n_runs": 5,
+  "methods": {
+    "graphmae_fewshot": [
+      {
+        "N": 10,
+        "pearson_r": {
+          "mean": 0.19434192776679993,
+          "std": 0.037620220333337784
+        },
+        "spearman_r": null,
+        "rmse": null,
+        "mae": null
+      },
+      {
+        "N": 50,
+        "pearson_r": {
+          "mean": 0.1855628788471222,
+          "std": 0.021073564887046814
+        },
+        "spearman_r": null,
+        "rmse": null,
+        "mae": null
+      },
+      {
+        "N": 100,
+        "pearson_r": {
+          "mean": 0.17525087296962738,
+          "std": 0.03519263118505478
+        },
+        "spearman_r": null,
+        "rmse": null,
+        "mae": null
+      },
+      {
+        "N": 200,
+        "pearson_r": {
+          "mean": 0.18710607290267944,
+          "std": 0.020965971052646637
+        },
+        "spearman_r": null,
+        "rmse": null,
+        "mae": null
+      },
+      {
+        "N": 500,
+        "pearson_r": {
+          "mean": 0.1872839778661728,
+          "std": 0.03569059073925018
+        },
+        "spearman_r": null,
+        "rmse": null,
+        "mae": null
+      },
+      {
+        "N": 1000,
+        "pearson_r": {
+          "mean": 0.21640565991401672,
+          "std": 0.034767068922519684
+        },
+        "spearman_r": null,
+        "rmse": null,
+        "mae": null
+      }
+    ],
+    "molclr_fewshot": [
+      {
+        "N": 10,
+        "pearson_r": {
+          "mean": 0.09321864694356918,
+          "std": 0.13896586000919342
+        },
+        "spearman_r": null,
+        "rmse": null,
+        "mae": null
+      },
+      {
+        "N": 50,
+        "pearson_r": {
+          "mean": 0.17305989563465118,
+          "std": 0.09089931845664978
+        },
+        "spearman_r": null,
+        "rmse": null,
+        "mae": null
+      },
+      {
+        "N": 100,
+        "pearson_r": {
+          "mean": 0.22285182774066925,
+          "std": 0.08768806606531143
+        },
+        "spearman_r": null,
+        "rmse": null,
+        "mae": null
+      },
+      {
+        "N": 200,
+        "pearson_r": {
+          "mean": 0.23910745978355408,
+          "std": 0.08222723007202148
+        },
+        "spearman_r": null,
+        "rmse": null,
+        "mae": null
+      },
+      {
+        "N": 500,
+        "pearson_r": {
+          "mean": 0.25889819860458374,
+          "std": 0.031230267137289047
+        },
+        "spearman_r": null,
+        "rmse": null,
+        "mae": null
+      },
+      {
+        "N": 1000,
+        "pearson_r": {
+          "mean": 0.2598242163658142,
+          "std": 0.030119743198156357
+        },
+        "spearman_r": null,
+        "rmse": null,
+        "mae": null
+      }
     ]
+  },
+  "config": {
+    "protocol": {
+      "pretrain_dataset": "ZINC250k",
+      "pretrain_epochs": 100,
+      "eval_dataset": "ChEMBL251 (A2A)",
+      "n_runs": 5,
+      "probe": "MLP gelée (frozen encoder)",
+      "N_values": [
+        10,
+        50,
+        100,
+        200,
+        500,
+        1000
+      ]
+    }
+  },
+  "provenance": {
+    "schema_version": 2,
+    "genere_le": "2026-12-20T23:18:34+00:00",
+    "script": "evaluation/results_io.migrer_vers_v2",
+    "git_commit": "a420856",
+    "git_propre": false,
+    "versions": {
+      "python": "3.13.18",
+      "numpy": "2.5.3",
+      "rdkit": "2026.09.3",
+      "sklearn": "1.10.0"
+    },
+    "migre_depuis_schema": 1,
+    "fichier_origine": "results/baselines_graphmae_molclr.json",
+    "note": "Fichier hérité migré automatiquement. Les métriques Spearman et RMSE valent null : elles n'ont jamais été enregistrées par le script d'origine. La date et le commit ci-dessus sont ceux de la migration, pas du run."
   }
 }

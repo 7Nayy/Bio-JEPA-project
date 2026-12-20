@@ -1,8 +1,7 @@
 {
-  "baseline": "AttrMasking",
-  "reference": "Hu et al. (2020), ICLR",
-  "target": "A2A (ChEMBL251)",
-  "pretrain": "ZINC250k 100 epochs",
+  "schema_version": 2,
+  "target": "CHEMBL251",
+  "target_nom": "A2A (ChEMBL251)",
   "N_values": [
     10,
     50,
@@ -12,96 +11,125 @@
     1000
   ],
   "n_runs": 5,
-  "results": [
-    {
-      "N": 10,
-      "pearson_r": {
-        "mean": 0.120169997215271,
-        "std": 0.021388741210103035
+  "methods": {
+    "attrmasking": [
+      {
+        "N": 10,
+        "pearson_r": {
+          "mean": 0.120169997215271,
+          "std": 0.021388741210103035
+        },
+        "spearman_r": {
+          "mean": 0.10888954860077785,
+          "std": 0.015831654070373794
+        },
+        "rmse": {
+          "mean": 1.436142086982727,
+          "std": 0.2003570795059204
+        },
+        "mae": null
       },
-      "spearman_r": {
-        "mean": 0.10888954860077785,
-        "std": 0.015831654070373794
+      {
+        "N": 50,
+        "pearson_r": {
+          "mean": 0.128337100148201,
+          "std": 0.011213758960366249
+        },
+        "spearman_r": {
+          "mean": 0.12059325451856191,
+          "std": 0.012779619913355526
+        },
+        "rmse": {
+          "mean": 1.362187147140503,
+          "std": 0.13269813358783722
+        },
+        "mae": null
       },
-      "rmse": {
-        "mean": 1.436142086982727,
-        "std": 0.2003570795059204
+      {
+        "N": 100,
+        "pearson_r": {
+          "mean": 0.09767059981822968,
+          "std": 0.022402726113796234
+        },
+        "spearman_r": {
+          "mean": 0.09779077411040331,
+          "std": 0.016834898252205712
+        },
+        "rmse": {
+          "mean": 1.371025800704956,
+          "std": 0.01744356006383896
+        },
+        "mae": null
+      },
+      {
+        "N": 200,
+        "pearson_r": {
+          "mean": 0.10154789686203003,
+          "std": 0.020292872563004494
+        },
+        "spearman_r": {
+          "mean": 0.09711980056214538,
+          "std": 0.023495765331407386
+        },
+        "rmse": {
+          "mean": 1.362180471420288,
+          "std": 0.04300132393836975
+        },
+        "mae": null
+      },
+      {
+        "N": 500,
+        "pearson_r": {
+          "mean": 0.11687862873077393,
+          "std": 0.020379481837153435
+        },
+        "spearman_r": {
+          "mean": 0.1077176653783473,
+          "std": 0.016980653501951628
+        },
+        "rmse": {
+          "mean": 1.373113989830017,
+          "std": 0.12355770170688629
+        },
+        "mae": null
+      },
+      {
+        "N": 1000,
+        "pearson_r": {
+          "mean": 0.10687297582626343,
+          "std": 0.050021570175886154
+        },
+        "spearman_r": {
+          "mean": 0.1016505205537098,
+          "std": 0.05183903309972194
+        },
+        "rmse": {
+          "mean": 1.3388036489486694,
+          "std": 0.04064641892910004
+        },
+        "mae": null
       }
+    ]
+  },
+  "config": {
+    "baseline": "AttrMasking",
+    "reference": "Hu et al. (2020), ICLR",
+    "pretrain": "ZINC250k 100 epochs"
+  },
+  "provenance": {
+    "schema_version": 2,
+    "genere_le": "2026-12-20T23:18:33+00:00",
+    "script": "evaluation/results_io.migrer_vers_v2",
+    "git_commit": "a420856",
+    "git_propre": false,
+    "versions": {
+      "python": "3.13.18",
+      "numpy": "2.5.3",
+      "rdkit": "2026.09.3",
+      "sklearn": "1.10.0"
     },
-    {
-      "N": 50,
-      "pearson_r": {
-        "mean": 0.128337100148201,
-        "std": 0.011213758960366249
-      },
-      "spearman_r": {
-        "mean": 0.12059325451856191,
-        "std": 0.012779619913355526
-      },
-      "rmse": {
-        "mean": 1.362187147140503,
-        "std": 0.13269813358783722
-      }
-    },
-    {
-      "N": 100,
-      "pearson_r": {
-        "mean": 0.09767059981822968,
-        "std": 0.022402726113796234
-      },
-      "spearman_r": {
-        "mean": 0.09779077411040331,
-        "std": 0.016834898252205712
-      },
-      "rmse": {
-        "mean": 1.371025800704956,
-        "std": 0.01744356006383896
-      }
-    },
-    {
-      "N": 200,
-      "pearson_r": {
-        "mean": 0.10154789686203003,
-        "std": 0.020292872563004494
-      },
-      "spearman_r": {
-        "mean": 0.09711980056214538,
-        "std": 0.023495765331407386
-      },
-      "rmse": {
-        "mean": 1.362180471420288,
-        "std": 0.04300132393836975
-      }
-    },
-    {
-      "N": 500,
-      "pearson_r": {
-        "mean": 0.11687862873077393,
-        "std": 0.020379481837153435
-      },
-      "spearman_r": {
-        "mean": 0.1077176653783473,
-        "std": 0.016980653501951628
-      },
-      "rmse": {
-        "mean": 1.373113989830017,
-        "std": 0.12355770170688629
-      }
-    },
-    {
-      "N": 1000,
-      "pearson_r": {
-        "mean": 0.10687297582626343,
-        "std": 0.050021570175886154
-      },
-      "spearman_r": {
-        "mean": 0.1016505205537098,
-        "std": 0.05183903309972194
-      },
-      "rmse": {
-        "mean": 1.3388036489486694,
-        "std": 0.04064641892910004
-      }
-    }
-  ]
+    "migre_depuis_schema": 1,
+    "fichier_origine": "results/attrmasking_fewshot.json",
+    "note": "Fichier hérité migré automatiquement. Les métriques Spearman et RMSE valent null : elles n'ont jamais été enregistrées par le script d'origine. La date et le commit ci-dessus sont ceux de la migration, pas du run."
+  }
 }

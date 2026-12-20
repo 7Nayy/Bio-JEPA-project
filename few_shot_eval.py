@@ -66,6 +66,12 @@ from torch_geometric.loader import DataLoader
 from baseline import GNNRegresseur
 from data.chembl_dataset import ChEMBLDataset, creer_dataloaders, creer_dataset_demo
 from evaluation.metrics import SondeMLP
+from evaluation.results_io import (
+    construire_provenance,
+    construire_resultats,
+    point_courbe,
+    sauver_resultats,
+)
 from models.bio_jepa import BioJEPA
 
 
@@ -966,54 +972,55 @@ def main():
 
     # ── Sauvegarde JSON ────────────────────────────────────────────────────
     if args.save_json:
-        os.makedirs(os.path.dirname(args.save_json) or '.', exist_ok=True)
+        def _courbe(resultats):
+            return [
+                point_courbe(
+                    N,
+                    pearson_r=res['pearson_r'],
+                    spearman_r=res.get('spearman_r'),
+                    rmse=res.get('rmse'),
+                    mae=res.get('mae'),
+                )
+                for N, res in zip(N_values, resultats)
+            ]
 
-        resultats_dict = {
-            'target'    : target_id,
-            'target_nom': nom_cible(target_id),
-            'N_values'  : N_values,
-            'n_runs'    : n_runs,
-            'bio_jepa'  : [
-                {
-                    'N'          : N,
-                    'pearson_r'  : res['pearson_r'],
-                    'spearman_r' : res['spearman_r'],
-                    'rmse'       : res['rmse'],
-                }
-                for N, res in zip(N_values, resultats_jepa)
-            ],
-            'gnn_supervise': [
-                {
-                    'N'          : N,
-                    'pearson_r'  : res['pearson_r'],
-                    'spearman_r' : res['spearman_r'],
-                    'rmse'       : res['rmse'],
-                }
-                for N, res in zip(N_values, resultats_gnn)
-            ],
-            'config': {
+        doc = construire_resultats(
+            methods={
+                'bio_jepa'     : _courbe(resultats_jepa),
+                'gnn_supervise': _courbe(resultats_gnn),
+            },
+            target=target_id,
+            target_nom=nom_cible(target_id),
+            n_runs=n_runs,
+            N_values=N_values,
+            config={
                 'checkpoint'        : checkpoint_path,
                 'epochs_probe'      : args.epochs_probe,
                 'epochs_supervised' : args.epochs_supervised,
                 'seed'              : cfg_d['seed'],
                 'target'            : target_id,
+                'split'             : f"random {cfg_d['train_ratio']}/{cfg_d['val_ratio']}"
+                                      f"/{1 - cfg_d['train_ratio'] - cfg_d['val_ratio']:.2f}",
+                'n_train'           : n_train,
+                'n_val'             : n_val,
+                'n_test'            : n_test,
+                'demo'              : bool(args.demo),
             },
-        }
-        with open(args.save_json, 'w', encoding='utf-8') as f:
-            json.dump(resultats_dict, f, indent=2, ensure_ascii=False)
-        print(f"  Résultats sauvegardés → {args.save_json}")
+            provenance=construire_provenance(script='few_shot_eval.py',
+                                             dispositif=str(device)),
+        )
+        sauver_resultats(args.save_json, doc)
+        print(f"  Résultats sauvegardés → {args.save_json}  (schéma v2)")
 
     # ── Conseil matplotlib ─────────────────────────────────────────────────
     json_path = args.save_json or f"results/few_shot_{target_id.lower()}.json"
     print(
         "  Pour une visualisation matplotlib :\n"
-        "    import json, matplotlib.pyplot as plt\n"
-        f"    d = json.load(open('{json_path}'))\n"
-        "    N = d['N_values']\n"
-        "    plt.errorbar(N, [x['pearson_r']['mean'] for x in d['bio_jepa']],\n"
-        "                 yerr=[x['pearson_r']['std'] for x in d['bio_jepa']], label='Bio-JEPA')\n"
-        "    plt.errorbar(N, [x['pearson_r']['mean'] for x in d['gnn_supervise']],\n"
-        "                 yerr=[x['pearson_r']['std'] for x in d['gnn_supervise']], label='GNN')\n"
+        "    import matplotlib.pyplot as plt\n"
+        "    from evaluation.results_io import extraire_courbe\n"
+        f"    for m in ('bio_jepa', 'gnn_supervise'):\n"
+        f"        N, mu, sd = extraire_courbe('{json_path}', m)\n"
+        "        plt.errorbar(N, mu, yerr=sd, label=m)\n"
         "    plt.xscale('log'); plt.xlabel('N'); plt.ylabel('Pearson r'); plt.legend()\n"
     )
 
