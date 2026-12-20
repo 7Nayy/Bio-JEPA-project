@@ -16,12 +16,26 @@ Full write-up: [`JEPA_x_BioMedical.pdf`](JEPA_x_BioMedical.pdf) (final results).
 
 See `results/` for the raw metrics (JSON) and figures behind these numbers.
 
+All curve files in `results/` share one canonical schema (v2) with a provenance
+block. Read them through `evaluation/results_io.py` rather than `json.load`:
+
+```python
+from evaluation.results_io import extraire_courbe
+N, means, stds = extraire_courbe('results/few_shot_1000ep.json', 'bio_jepa')
+```
+
+```bash
+python scripts/verifier_resultats.py    # validate results/ (exit 1 on error)
+python -m pytest tests/ -q              # unit tests
+```
+
 ## Repository layout
 
 ```
 models/          GNNEncoder (GINEConv), Predictor, BioJEPA (assembles context/target/predictor)
 training/        EMAUpdater (cosine momentum 0.996→1.0), BioJEPATrainer
-evaluation/      MLP probe + metrics (Pearson r, Spearman ρ, RMSE, MAE)
+evaluation/      MLP probe + metrics (Pearson r, Spearman ρ, RMSE, MAE);
+                 results_io.py — canonical schema for results/*.json
 data/            SMILES → graph conversion, ChEMBL/ZINC dataset loaders, raw ChEMBL CSV
 configs/         Training configs (default.yaml, pretrain_zinc.yaml)
 
@@ -33,6 +47,10 @@ ablation_study.py          Stop-gradient / EMA / masking ablations
 autodock_benchmark.py      Bio-JEPA vs. AutoDock Vina timing/accuracy comparison
 repositioning.py           FDA drug repositioning screening
 umap_viz.py                Latent space UMAP + scaffold clustering
+
+scripts/migrer_resultats.py    Rewrite legacy results/*.json to the v2 schema
+scripts/verifier_resultats.py  Validate every curve in results/ (CI check)
+tests/                         Unit tests — python -m pytest tests/ -q
 
 notebooks/       Colab orchestration notebooks (pre-training, baselines, few-shot
                  eval, AutoDock comparison, UMAP/repositioning, ablations)

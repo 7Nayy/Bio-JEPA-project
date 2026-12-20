@@ -37,6 +37,7 @@ from torch_geometric.data import Batch
 from data.chembl_dataset import ChEMBLDataset
 from data.mol_graph import smiles_vers_graphe
 from evaluation.metrics import SondeMLP
+from evaluation.results_io import extraire_courbe
 from few_shot_eval import charger_biojep, resoudre_checkpoint
 
 # Évite qu'un appel réseau (recherche de nom ChEMBL) ne bloque l'app si
@@ -59,7 +60,7 @@ FEWSHOT_SOURCES = {
     'Bio-JEPA (notre méthode)': ('results/few_shot_1000ep.json', 'bio_jepa'),
     'MolCLR'                  : ('results/baselines_graphmae_molclr.json', 'molclr_fewshot'),
     'GraphMAE'                : ('results/baselines_graphmae_molclr.json', 'graphmae_fewshot'),
-    'AttrMasking'             : ('results/attrmasking_fewshot.json', 'results'),
+    'AttrMasking'             : ('results/attrmasking_fewshot.json', 'attrmasking'),
 }
 FEWSHOT_COULEURS = {
     'Bio-JEPA (notre méthode)': '#2E86AB',
@@ -297,30 +298,13 @@ def predire(smiles: str):
 
 def _extraire_courbe(chemin: str, cle: str) -> tuple:
     """
-    Normalise les 3 formats de fichiers JSON différents présents dans
-    results/ (héritage de plusieurs scripts d'évaluation) vers
-    (N_values, means, stds).
-    """
-    with open(chemin, encoding='utf-8') as f:
-        d = json.load(f)
-    bloc = d[cle]
+    (N_values, means, stds) pour une méthode d'un fichier de results/.
 
-    if isinstance(bloc, dict):
-        # Format {"10": {"mean":.., "std":..}, "50": {...}, ...}
-        N = sorted(int(n) for n in bloc)
-        means = [bloc[str(n)]['mean'] for n in N]
-        stds  = [bloc[str(n)]['std']  for n in N]
-    elif isinstance(bloc[0], dict) and 'pearson_r' in bloc[0]:
-        # Format [{"N":.., "pearson_r": {"mean":.., "std":..}}, ...]
-        N = [x['N'] for x in bloc]
-        means = [x['pearson_r']['mean'] for x in bloc]
-        stds  = [x['pearson_r']['std']  for x in bloc]
-    else:
-        # Format [{"mean_r":.., "std_r":..}, ...] aligné sur d['N_values']
-        N = d['N_values']
-        means = [x['mean_r'] for x in bloc]
-        stds  = [x['std_r']  for x in bloc]
-    return N, means, stds
+    Le reniflage de format qui vivait ici a été remplacé par le schéma
+    canonique v2 : ``charger_resultats`` migre les fichiers hérités à la
+    lecture, donc tous les fichiers se lisent de la même façon.
+    """
+    return extraire_courbe(chemin, cle, metrique='pearson_r')
 
 
 def tracer_fewshot() -> go.Figure:
