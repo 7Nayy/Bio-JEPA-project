@@ -11,6 +11,7 @@ Full write-up: [`JEPA_x_BioMedical.pdf`](JEPA_x_BioMedical.pdf) (final results).
 - r = 0.787 (p < 0.001) on ChEMBL251 (A2A receptor) with no affinity labels seen during pre-training.
 - Ablation: removing the stop-gradient drops r by 0.222 — the single most critical component.
 - The only SSL baseline (vs. GraphMAE, MolCLR, AttrMasking) that scales continuously with labeled data (r = 0.036 → 0.542 for N = 10 → 1000 under a fair, matched-budget protocol).
+- **Caveat (new):** a classical ECFP4 + Random Forest baseline, run under the exact same split and few-shot protocol, beats every graph method at every N (r = 0.228 → 0.738) in 21 s of CPU. See the comparison table in `CLAUDE.md` and `results/fingerprint_baseline.json`.
 - ×153,735 speedup over AutoDock Vina on real experimental measurements (50 molecules, receptor 3EML).
 - Screened 3,229 FDA-approved drugs for A2A repositioning in under 30 minutes; top candidates cross-checked against a hybrid AI-quantum (Pulser/QuTiP neutral-atom) fingerprint.
 
@@ -43,6 +44,7 @@ train.py                 Single-target training (Protocol 1)
 pretrain.py               Unsupervised pre-training on ZINC250k (Protocol 2)
 few_shot_eval.py          Few-shot linear/MLP probe evaluation
 baseline.py                Supervised GNN baseline (same architecture/splits)
+fingerprint_baseline.py    ECFP + RF/GBM baseline (same split, CPU only)
 ablation_study.py          Stop-gradient / EMA / masking ablations
 autodock_benchmark.py      Bio-JEPA vs. AutoDock Vina timing/accuracy comparison
 repositioning.py           FDA drug repositioning screening
@@ -100,6 +102,13 @@ python few_shot_eval.py --checkpoint checkpoints/zinc_pretrained.pt --target CHE
 
 # Supervised GNN baseline for comparison
 python baseline.py --target CHEMBL251
+
+# Fingerprint baseline (ECFP4 + Random Forest) — CPU only, same split
+python fingerprint_baseline.py --target CHEMBL251 \
+  --save-json results/fingerprint_baseline.json
+
+# Comparison table across all methods
+python scripts/comparer_methodes.py
 
 # FDA drug repositioning screening
 python repositioning.py --checkpoint checkpoints/zinc_pretrained.pt --target CHEMBL251 --top-k 20 --out-dir results/
