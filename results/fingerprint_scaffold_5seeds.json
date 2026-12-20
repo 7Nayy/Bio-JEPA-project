@@ -1,0 +1,301 @@
+{
+  "schema_version": 2,
+  "target": "CHEMBL251",
+  "target_nom": "Récepteur A2A (adénosine)",
+  "N_values": [
+    10,
+    50,
+    100,
+    200,
+    500,
+    1000
+  ],
+  "n_runs": 5,
+  "methods": {
+    "ecfp4_rf_scaffold": [
+      {
+        "N": 10,
+        "pearson_r": {
+          "mean": 0.30503321260297245,
+          "std": 0.115174925804687,
+          "ci95_low": 0.1620246537355029,
+          "ci95_high": 0.448041771470442,
+          "n": 5
+        },
+        "spearman_r": {
+          "mean": 0.3042845043921774,
+          "std": 0.14340062831315914,
+          "ci95_low": 0.12622910689592834,
+          "ci95_high": 0.48233990188842646,
+          "n": 5
+        },
+        "rmse": {
+          "mean": 1.3072357695395538,
+          "std": 0.076496004695915,
+          "ci95_low": 1.21225343450221,
+          "ci95_high": 1.4022181045768976,
+          "n": 5
+        },
+        "mae": {
+          "mean": 1.067158853618031,
+          "std": 0.06574911013886338,
+          "ci95_low": 0.9855205506446703,
+          "ci95_high": 1.1487971565913917,
+          "n": 5
+        }
+      },
+      {
+        "N": 50,
+        "pearson_r": {
+          "mean": 0.5203476806761834,
+          "std": 0.04551697594784966,
+          "ci95_low": 0.4638308903346319,
+          "ci95_high": 0.576864471017735,
+          "n": 5
+        },
+        "spearman_r": {
+          "mean": 0.5292093866332452,
+          "std": 0.04410511887651962,
+          "ci95_low": 0.4744456483877736,
+          "ci95_high": 0.5839731248787169,
+          "n": 5
+        },
+        "rmse": {
+          "mean": 1.1257799379250448,
+          "std": 0.07812770399852445,
+          "ci95_low": 1.0287715806077569,
+          "ci95_high": 1.2227882952423328,
+          "n": 5
+        },
+        "mae": {
+          "mean": 0.91142597991188,
+          "std": 0.0737666557707581,
+          "ci95_low": 0.8198325791734398,
+          "ci95_high": 1.0030193806503203,
+          "n": 5
+        }
+      },
+      {
+        "N": 100,
+        "pearson_r": {
+          "mean": 0.6080547060674504,
+          "std": 0.043314891303177026,
+          "ci95_low": 0.5542721649501862,
+          "ci95_high": 0.6618372471847146,
+          "n": 5
+        },
+        "spearman_r": {
+          "mean": 0.6172955131112249,
+          "std": 0.03743464238369524,
+          "ci95_low": 0.5708142653777578,
+          "ci95_high": 0.663776760844692,
+          "n": 5
+        },
+        "rmse": {
+          "mean": 1.0493581090367252,
+          "std": 0.06683134863511529,
+          "ci95_low": 0.9663760294850983,
+          "ci95_high": 1.1323401885883522,
+          "n": 5
+        },
+        "mae": {
+          "mean": 0.8411380420754571,
+          "std": 0.06255241890186469,
+          "ci95_low": 0.763468955524451,
+          "ci95_high": 0.9188071286264631,
+          "n": 5
+        }
+      },
+      {
+        "N": 200,
+        "pearson_r": {
+          "mean": 0.6473560763314842,
+          "std": 0.04097945155975129,
+          "ci95_low": 0.596473366663606,
+          "ci95_high": 0.6982387859993624,
+          "n": 5
+        },
+        "spearman_r": {
+          "mean": 0.6580855929607443,
+          "std": 0.0318047617358858,
+          "ci95_low": 0.6185947653418463,
+          "ci95_high": 0.6975764205796423,
+          "n": 5
+        },
+        "rmse": {
+          "mean": 0.9978587440165011,
+          "std": 0.06845043698667247,
+          "ci95_low": 0.9128663007488346,
+          "ci95_high": 1.0828511872841677,
+          "n": 5
+        },
+        "mae": {
+          "mean": 0.7942420320652143,
+          "std": 0.05948392424085092,
+          "ci95_low": 0.7203829848634695,
+          "ci95_high": 0.868101079266959,
+          "n": 5
+        }
+      },
+      {
+        "N": 500,
+        "pearson_r": {
+          "mean": 0.6999923352350904,
+          "std": 0.04231156442784292,
+          "ci95_low": 0.6474555889773588,
+          "ci95_high": 0.752529081492822,
+          "n": 5
+        },
+        "spearman_r": {
+          "mean": 0.7100534074544125,
+          "std": 0.03592459062298896,
+          "ci95_low": 0.6654471366276385,
+          "ci95_high": 0.7546596782811864,
+          "n": 5
+        },
+        "rmse": {
+          "mean": 0.9303442990397146,
+          "std": 0.07694452645934513,
+          "ci95_low": 0.8348050506763088,
+          "ci95_high": 1.0258835474031205,
+          "n": 5
+        },
+        "mae": {
+          "mean": 0.7342409752195839,
+          "std": 0.06802905532856193,
+          "ci95_low": 0.6497717463862965,
+          "ci95_high": 0.8187102040528712,
+          "n": 5
+        }
+      },
+      {
+        "N": 1000,
+        "pearson_r": {
+          "mean": 0.7316649965079287,
+          "std": 0.026824165396021966,
+          "ci95_low": 0.698358396053825,
+          "ci95_high": 0.7649715969620324,
+          "n": 5
+        },
+        "spearman_r": {
+          "mean": 0.7347881550836928,
+          "std": 0.02041656445731887,
+          "ci95_low": 0.7094376420300333,
+          "ci95_high": 0.7601386681373522,
+          "n": 5
+        },
+        "rmse": {
+          "mean": 0.8834879014861359,
+          "std": 0.05332258281064714,
+          "ci95_low": 0.8172791701189165,
+          "ci95_high": 0.9496966328533553,
+          "n": 5
+        },
+        "mae": {
+          "mean": 0.6880106159025036,
+          "std": 0.04510207554338823,
+          "ci95_low": 0.6320089924560119,
+          "ci95_high": 0.7440122393489952,
+          "n": 5
+        }
+      }
+    ]
+  },
+  "config": {
+    "features": "ECFP4",
+    "radius": 2,
+    "n_bits": 2048,
+    "counts": false,
+    "model": "rf",
+    "target": "CHEMBL251",
+    "split": "scaffold",
+    "split_ratios": "0.8/0.1/0.10",
+    "split_seeds": [
+      42,
+      43,
+      44,
+      45,
+      46
+    ],
+    "ic": "Student 95 % sur les graines de split",
+    "splits": [
+      {
+        "seed": 42,
+        "n_train": 6739,
+        "n_val": 842,
+        "n_test": 843,
+        "scaffolds_total": 2497,
+        "scaffolds_train": 1944,
+        "scaffolds_val": 288,
+        "scaffolds_test": 265,
+        "scaffolds_partages_train_test": 0,
+        "fraction_test_scaffold_inedit": 1.0
+      },
+      {
+        "seed": 43,
+        "n_train": 6739,
+        "n_val": 842,
+        "n_test": 843,
+        "scaffolds_total": 2497,
+        "scaffolds_train": 2053,
+        "scaffolds_val": 177,
+        "scaffolds_test": 267,
+        "scaffolds_partages_train_test": 0,
+        "fraction_test_scaffold_inedit": 1.0
+      },
+      {
+        "seed": 44,
+        "n_train": 6739,
+        "n_val": 842,
+        "n_test": 843,
+        "scaffolds_total": 2497,
+        "scaffolds_train": 1985,
+        "scaffolds_val": 294,
+        "scaffolds_test": 218,
+        "scaffolds_partages_train_test": 0,
+        "fraction_test_scaffold_inedit": 1.0
+      },
+      {
+        "seed": 45,
+        "n_train": 6739,
+        "n_val": 842,
+        "n_test": 843,
+        "scaffolds_total": 2497,
+        "scaffolds_train": 2003,
+        "scaffolds_val": 300,
+        "scaffolds_test": 194,
+        "scaffolds_partages_train_test": 0,
+        "fraction_test_scaffold_inedit": 1.0
+      },
+      {
+        "seed": 46,
+        "n_train": 6739,
+        "n_val": 842,
+        "n_test": 843,
+        "scaffolds_total": 2497,
+        "scaffolds_train": 2016,
+        "scaffolds_val": 225,
+        "scaffolds_test": 256,
+        "scaffolds_partages_train_test": 0,
+        "fraction_test_scaffold_inedit": 1.0
+      }
+    ],
+    "csv": "data/chembl/raw/chembl_data.csv",
+    "duree_sec": 136.2
+  },
+  "provenance": {
+    "schema_version": 2,
+    "genere_le": "2026-12-20T23:41:36+00:00",
+    "script": "fingerprint_baseline.py",
+    "git_commit": "5ecd100",
+    "git_propre": false,
+    "versions": {
+      "python": "3.13.18",
+      "torch": "2.16.0+cu132",
+      "numpy": "2.5.3",
+      "rdkit": "2026.09.3",
+      "sklearn": "1.10.0"
+    },
+    "dispositif": "cpu"
+  }
+}

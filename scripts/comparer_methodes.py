@@ -27,6 +27,8 @@ from evaluation.results_io import charger_resultats, extraire_courbe  # noqa: E4
 
 #: (libellé, fichier, nom de la méthode dans le fichier) — cible CHEMBL251.
 SOURCES_A2A = [
+    ('ECFP4 + RF (5 graines)',  'results/fingerprint_random_5seeds.json', 'ecfp4_rf'),
+    ('ECFP4 + RF (scaffold)',   'results/fingerprint_scaffold_5seeds.json', 'ecfp4_rf_scaffold'),
     ('ECFP4 + Random Forest', 'results/fingerprint_baseline.json', 'ecfp4_rf'),
     ('ECFP4 + Grad. Boosting', 'results/fingerprint_baseline_gbm.json', 'ecfp4_gbm'),
     ('GNN supervisé',          'results/few_shot_1000ep.json', 'gnn_supervise'),

@@ -37,7 +37,8 @@ models/          GNNEncoder (GINEConv), Predictor, BioJEPA (assembles context/ta
 training/        EMAUpdater (cosine momentum 0.996→1.0), BioJEPATrainer
 evaluation/      MLP probe + metrics (Pearson r, Spearman ρ, RMSE, MAE);
                  results_io.py — canonical schema for results/*.json
-data/            SMILES → graph conversion, ChEMBL/ZINC dataset loaders, raw ChEMBL CSV
+data/            SMILES → graph conversion, ChEMBL/ZINC dataset loaders, raw ChEMBL CSV,
+                 splits.py — random / Bemis-Murcko scaffold splits
 configs/         Training configs (default.yaml, pretrain_zinc.yaml)
 
 train.py                 Single-target training (Protocol 1)
@@ -109,6 +110,10 @@ python fingerprint_baseline.py --target CHEMBL251 \
 
 # Comparison table across all methods
 python scripts/comparer_methodes.py
+
+# Scaffold split + 5 split seeds with 95% confidence intervals
+python fingerprint_baseline.py --split scaffold --split-seeds 42,43,44,45,46 \
+  --save-json results/fingerprint_scaffold_5seeds.json
 
 # FDA drug repositioning screening
 python repositioning.py --checkpoint checkpoints/zinc_pretrained.pt --target CHEMBL251 --top-k 20 --out-dir results/

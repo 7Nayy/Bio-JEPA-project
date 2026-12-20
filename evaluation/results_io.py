@@ -65,6 +65,10 @@ SCHEMA_VERSION = 2
 #: (cas des fichiers hérités, qui ne stockaient que le r de Pearson).
 METRIQUES = ('pearson_r', 'spearman_r', 'rmse', 'mae')
 
+#: Champs facultatifs à côté de 'mean' et 'std' dans une métrique : bornes de
+#: l'intervalle de confiance à 95 % et nombre de mesures agrégées.
+CHAMPS_IC = ('ci95_low', 'ci95_high', 'n')
+
 #: Clés de premier niveau écrites en alias pour compatibilité ascendante.
 ALIAS_COMPAT = ('bio_jepa', 'gnn_supervise')
 
@@ -168,9 +172,59 @@ def point_courbe(N: int, **metriques: dict | None) -> dict:
                 raise ValueError(
                     f"La métrique '{nom}' doit être un dict avec 'mean' et 'std'"
                 )
-            val = {'mean': float(val['mean']), 'std': float(val['std'])}
+            retenu = {'mean': float(val['mean']), 'std': float(val['std'])}
+            # Champs facultatifs d'intervalle de confiance (objectif O2).
+            for extra in CHAMPS_IC:
+                if val.get(extra) is not None:
+                    retenu[extra] = (int(val[extra]) if extra == 'n'
+                                     else float(val[extra]))
+            val = retenu
         point[nom] = val
     return point
+
+
+def agreger_avec_ic(valeurs, niveau: float = 0.95) -> dict:
+    """
+    Moyenne, écart-type et intervalle de confiance de Student sur n mesures.
+
+    Les n mesures sont les graines de split : l'intervalle décrit donc la
+    variabilité due au découpage, ce que demande l'objectif O2. Avec moins
+    de deux mesures, l'intervalle est indéfini et seuls 'mean', 'std' et 'n'
+    sont renvoyés.
+
+    Args:
+        valeurs : Les mesures (une par graine).
+        niveau  : Niveau de confiance, 0.95 par défaut.
+
+    Returns:
+        {'mean', 'std', 'n'} et, dès deux mesures, 'ci95_low' / 'ci95_high'.
+        ``std`` est l'écart-type d'échantillon (ddof=1) dès deux mesures,
+        pour rester cohérent avec l'intervalle.
+
+    Raises:
+        ValueError: Si ``valeurs`` est vide.
+    """
+    import numpy as np
+
+    v = np.asarray(list(valeurs), dtype=np.float64)
+    if v.size == 0:
+        raise ValueError('Aucune valeur à agréger')
+
+    moyenne = float(v.mean())
+    if v.size == 1:
+        return {'mean': moyenne, 'std': 0.0, 'n': 1}
+
+    ecart = float(v.std(ddof=1))
+    from scipy import stats as _stats
+    marge = float(_stats.t.ppf(0.5 + niveau / 2, v.size - 1)
+                  * ecart / np.sqrt(v.size))
+    return {
+        'mean'     : moyenne,
+        'std'      : ecart,
+        'n'        : int(v.size),
+        'ci95_low' : moyenne - marge,
+        'ci95_high': moyenne + marge,
+    }
 
 
 def construire_resultats(
