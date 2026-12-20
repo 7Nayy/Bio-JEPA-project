@@ -157,12 +157,12 @@ def test_experience_fewshot_structure_et_agregation():
     res = experience_fewshot(X_train, y_train, X_test, y_test,
                              N=20, n_runs=3, modele='rf', n_jobs=1,
                              verbose=False)
+    # Une passe renvoie la moyenne des runs par métrique ; l'agrégation entre
+    # graines de split (avec IC) est faite par l'appelant.
     assert sorted(res) == ['mae', 'pearson_r', 'rmse', 'spearman_r']
-    for valeur in res.values():
-        assert sorted(valeur) == ['mean', 'std']
-        assert np.isfinite(valeur['mean']) and valeur['std'] >= 0
+    assert all(np.isfinite(v) for v in res.values())
     # Signal volontairement facile : la corrélation doit être forte.
-    assert res['pearson_r']['mean'] > 0.7
+    assert res['pearson_r'] > 0.7
 
 
 def test_experience_fewshot_reproductible():

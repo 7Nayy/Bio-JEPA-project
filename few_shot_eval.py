@@ -64,9 +64,11 @@ from torch_geometric.data import Batch
 from torch_geometric.loader import DataLoader
 
 from baseline import GNNRegresseur
-from data.chembl_dataset import ChEMBLDataset, creer_dataloaders, creer_dataset_demo
+from data.chembl_dataset import ChEMBLDataset, creer_dataset_demo
+from data.splits import TYPES_SPLIT, creer_split, resumer_split
 from evaluation.metrics import SondeMLP
 from evaluation.results_io import (
+    agreger_avec_ic,
     construire_provenance,
     construire_resultats,
     point_courbe,
@@ -788,7 +790,20 @@ def main():
     )
     parser.add_argument(
         '--n-runs', type=int, default=5,
-        help='Nombre de sous-échantillonnages aléatoires par N (défaut: 5)',
+        help='Sous-échantillonnages aléatoires par N et par split (défaut: 5)',
+    )
+    parser.add_argument(
+        '--split', choices=TYPES_SPLIT, default='random',
+        help="Type de découpage :\n"
+             "  random       split aléatoire (comme les résultats existants)\n"
+             "  scaffold     Bemis-Murcko, groupes mélangés selon la graine\n"
+             "  scaffold_tri Bemis-Murcko déterministe (graine ignorée)",
+    )
+    parser.add_argument(
+        '--split-seeds', type=str, default='42',
+        help="Graines de split séparées par des virgules.\n"
+             "Plusieurs graines → intervalle de confiance à 95 %% (objectif O2).\n"
+             "Exemple : --split-seeds 42,43,44,45,46",
     )
     parser.add_argument(
         '--epochs-supervised', type=int, default=300,
@@ -831,144 +846,158 @@ def main():
     print(f"  {n_runs} runs par N  │  Dispositif : {device}")
     print("=" * 70)
 
-    # ── Données — identiques à train.py et baseline.py ────────────────────
+    # ── Données ────────────────────────────────────────────────────────────
+    #   Le dataset est matérialisé une seule fois ; seul le découpage change
+    #   d'une graine à l'autre.
     if args.demo:
         print("\n[Données] Mode démonstration")
         data_list = creer_dataset_demo(n_molecules=500)
-        n = len(data_list)
-        n_train = int(n * cfg_d['train_ratio'])
-        n_val = int(n * cfg_d['val_ratio'])
-
-        torch.manual_seed(cfg_d['seed'])
-        indices = torch.randperm(n).tolist()
-
-        bs = cfg_t['batch_size']
-        train_data = [data_list[i] for i in indices[:n_train]]
-        val_data   = [data_list[i] for i in indices[n_train:n_train + n_val]]
-        test_data  = [data_list[i] for i in indices[n_train + n_val:]]
-
-        all_train_data = train_data
-        val_loader  = DataLoader(val_data, batch_size=bs, shuffle=False)
-        test_loader = DataLoader(test_data, batch_size=bs, shuffle=False)
     else:
         print(f"\n[Données] Chargement du dataset ChEMBL — target={target_id}")
-        dataset = ChEMBLDataset(
-            root=cfg_d['root'],
-            csv_path=args.csv,
-            target_chembl_id=target_id,
-        )
-        train_loader, val_loader, test_loader = creer_dataloaders(
-            dataset,
-            train_ratio=cfg_d['train_ratio'],
-            val_ratio=cfg_d['val_ratio'],
-            batch_size=cfg_t['batch_size'],
-            seed=cfg_d['seed'],
-        )
-        print("  Matérialisation du train set en liste...")
-        train_set = train_loader.dataset
-        all_train_data = [train_set[i] for i in range(len(train_set))]
+        dataset = ChEMBLDataset(root=cfg_d['root'], csv_path=args.csv,
+                                target_chembl_id=target_id)
+        print("  Matérialisation du dataset en liste...")
+        data_list = [dataset[i] for i in range(len(dataset))]
 
-    n_train = len(all_train_data)
-    n_val   = len(val_loader.dataset)
-    n_test  = len(test_loader.dataset)
-    print(
-        f"\n  Train total : {n_train:,}  │  Val : {n_val:,}  │  Test : {n_test:,}"
-    )
+    smiles = [getattr(d, 'smiles', '') for d in data_list]
+    if args.split != 'random' and not any(smiles):
+        parser.error(
+            f"--split {args.split} exige les SMILES, absents de ce dataset. "
+            "Seul --split random est possible ici."
+        )
 
-    # Filtrer les N > taille du train set
-    N_values_eff = [N for N in N_values if N <= n_train]
-    ignores = [N for N in N_values if N > n_train]
-    if ignores:
-        print(f"  ⚠ N_values ignorés (> train set) : {ignores}")
-    N_values = N_values_eff
+    seeds = [int(g) for g in args.split_seeds.split(',')]
+    if args.split == 'scaffold_tri' and len(seeds) > 1:
+        # Le split déterministe ignore la graine : répéter donnerait cinq fois
+        # la même mesure et un intervalle de confiance nul, donc trompeur.
+        print("  ⚠ split 'scaffold_tri' déterministe → une seule graine retenue")
+        seeds = seeds[:1]
 
     # ── Chargement du modèle Bio-JEPA ──────────────────────────────────────
     checkpoint_path = resoudre_checkpoint(args.checkpoint)
     print(f"\n[Bio-JEPA] Checkpoint : {checkpoint_path}")
     model_jepa = charger_biojep(checkpoint_path, cfg_m, device)
 
-    # ── Extraction des embeddings Bio-JEPA (une seule fois) ───────────────
-    print("\n[Bio-JEPA] Extraction des embeddings (Target Encoder figé)...")
-    t0 = time.time()
-    Z_all_train, y_all_train = extraire_embeddings_liste(
-        model_jepa, all_train_data, device
-    )
-    Z_val,  y_val  = extraire_embeddings_loader(model_jepa, val_loader,  device)
-    Z_test, y_test = extraire_embeddings_loader(model_jepa, test_loader, device)
-    print(
-        f"  Train : {Z_all_train.shape}  │  Val : {Z_val.shape}"
-        f"  │  Test : {Z_test.shape}  │  {time.time()-t0:.1f}s"
-    )
+    bs = cfg_t['batch_size']
 
-    # ── Boucle principale few-shot ─────────────────────────────────────────
-    resultats_jepa = []
-    resultats_gnn  = []
+    # ── Boucle : une passe complète par graine de split ────────────────────
+    #   Les runs sont moyennés au sein d'une graine, puis les graines sont
+    #   agrégées avec un intervalle de confiance de Student : l'IC décrit
+    #   donc la variabilité due au découpage (objectif O2).
+    par_seed_jepa: dict[int, list[dict]] = {}
+    par_seed_gnn: dict[int, list[dict]] = {}
+    resumes = []
 
-    print(f"\n{'─'*70}")
-    print(f"  Démarrage des expériences ({len(N_values)} valeurs de N × {n_runs} runs)")
-    print(f"  Bio-JEPA : {args.epochs_probe} époques (sonde)  │  "
-          f"GNN sup. : {args.epochs_supervised} époques")
-    print(f"{'─'*70}")
-
-    for N in N_values:
-        print(f"\n  ── N = {N} ──────────────────────────────────────────────")
-        N_eff = min(N, n_train)
-
-        # --- Bio-JEPA few-shot ---
-        t_jepa = time.time()
-        res_jepa = experience_fewshot_biojep(
-            Z_all_train=Z_all_train,
-            y_all_train=y_all_train,
-            Z_val=Z_val,
-            y_val=y_val,
-            Z_test=Z_test,
-            y_test=y_test,
-            N=N_eff,
-            n_runs=n_runs,
-            embedding_dim=cfg_m['embedding_dim'],
-            hidden_dim=cfg_e['hidden_dim_sonde'],
-            lr=cfg_e['lr_sonde'],
-            num_epochs_sonde=args.epochs_probe,
-            device=device,
-            verbose=True,
+    for seed in seeds:
+        idx_train, idx_val, idx_test = creer_split(
+            args.split, smiles, cfg_d['train_ratio'], cfg_d['val_ratio'], seed,
         )
-        resultats_jepa.append(res_jepa)
-        mj = res_jepa['pearson_r']['mean'];  sj = res_jepa['pearson_r']['std']
-        rj = res_jepa['spearman_r']['mean']; ej = res_jepa['rmse']['mean']
-        print(
-            f"    → Bio-JEPA  mean r={mj:+.4f}±{sj:.4f}"
-            f"  ρ={rj:+.4f}  RMSE={ej:.4f}  ({time.time()-t_jepa:.1f}s)"
-        )
+        all_train_data = [data_list[i] for i in idx_train]
+        val_loader = DataLoader([data_list[i] for i in idx_val],
+                                batch_size=bs, shuffle=False)
+        test_loader = DataLoader([data_list[i] for i in idx_test],
+                                 batch_size=bs, shuffle=False)
 
-        # --- GNN supervisé few-shot ---
-        t_gnn = time.time()
-        res_gnn = experience_fewshot_gnn(
-            all_train_data=all_train_data,
-            val_loader=val_loader,
-            test_loader=test_loader,
-            N=N_eff,
-            n_runs=n_runs,
-            cfg_m=cfg_m,
-            cfg_t=cfg_t,
-            num_epochs=args.epochs_supervised,
-            device=device,
-            verbose=True,
-        )
-        resultats_gnn.append(res_gnn)
-        mg = res_gnn['pearson_r']['mean'];  sg = res_gnn['pearson_r']['std']
-        rg = res_gnn['spearman_r']['mean']; eg = res_gnn['rmse']['mean']
-        print(
-            f"    → GNN sup.  mean r={mg:+.4f}±{sg:.4f}"
-            f"  ρ={rg:+.4f}  RMSE={eg:.4f}  ({time.time()-t_gnn:.1f}s)"
-        )
+        resume = ({'seed': seed, 'n_train': len(idx_train),
+                   'n_val': len(idx_val), 'n_test': len(idx_test)}
+                  if not any(smiles) else
+                  {'seed': seed,
+                   **resumer_split(smiles, idx_train, idx_val, idx_test)})
+        resumes.append(resume)
+
+        print(f"\n{'═' * 70}")
+        print(f"  Graine de split {seed} — split {args.split}")
+        print(f"  Train {resume['n_train']:,} │ Val {resume['n_val']:,} "
+              f"│ Test {resume['n_test']:,}")
+        if 'scaffolds_partages_train_test' in resume:
+            print(f"  Scaffolds partagés train/test : "
+                  f"{resume['scaffolds_partages_train_test']}  │  "
+                  f"test de scaffold inédit : "
+                  f"{resume['fraction_test_scaffold_inedit']:.1%}")
+        print('═' * 70)
+
+        n_train_seed = len(all_train_data)
+        N_utiles = [N for N in N_values if N <= n_train_seed]
+        if len(N_utiles) < len(N_values):
+            print(f"  ⚠ N ignorés (> train set) : "
+                  f"{[N for N in N_values if N > n_train_seed]}")
+
+        # Embeddings du Target Encoder figé — une extraction par graine.
+        print("  [Bio-JEPA] Extraction des embeddings...")
+        t0 = time.time()
+        Z_all_train, y_all_train = extraire_embeddings_liste(
+            model_jepa, all_train_data, device)
+        Z_val, y_val = extraire_embeddings_loader(model_jepa, val_loader, device)
+        Z_test, y_test = extraire_embeddings_loader(model_jepa, test_loader, device)
+        print(f"    {Z_all_train.shape} / {Z_val.shape} / {Z_test.shape}"
+              f"  ({time.time() - t0:.1f}s)")
+
+        mesures_jepa, mesures_gnn = [], []
+        for N in N_utiles:
+            print(f"\n  ── N = {N} ──")
+
+            res_jepa = experience_fewshot_biojep(
+                Z_all_train=Z_all_train, y_all_train=y_all_train,
+                Z_val=Z_val, y_val=y_val, Z_test=Z_test, y_test=y_test,
+                N=N, n_runs=n_runs, embedding_dim=cfg_m['embedding_dim'],
+                hidden_dim=cfg_e['hidden_dim_sonde'], lr=cfg_e['lr_sonde'],
+                num_epochs_sonde=args.epochs_probe, device=device, verbose=False,
+            )
+            mesures_jepa.append(res_jepa)
+            print(f"    Bio-JEPA  r={res_jepa['pearson_r']['mean']:+.4f}"
+                  f"  ρ={res_jepa['spearman_r']['mean']:+.4f}"
+                  f"  RMSE={res_jepa['rmse']['mean']:.4f}")
+
+            res_gnn = experience_fewshot_gnn(
+                all_train_data=all_train_data, val_loader=val_loader,
+                test_loader=test_loader, N=N, n_runs=n_runs, cfg_m=cfg_m,
+                cfg_t=cfg_t, num_epochs=args.epochs_supervised, device=device,
+                verbose=False,
+            )
+            mesures_gnn.append(res_gnn)
+            print(f"    GNN sup.  r={res_gnn['pearson_r']['mean']:+.4f}"
+                  f"  ρ={res_gnn['spearman_r']['mean']:+.4f}"
+                  f"  RMSE={res_gnn['rmse']['mean']:.4f}")
+
+        par_seed_jepa[seed] = mesures_jepa
+        par_seed_gnn[seed] = mesures_gnn
+        N_values = N_utiles
+
+    # ── Agrégation entre graines, avec IC 95 % ─────────────────────────────
+    def _agreger_entre_seeds(par_seed):
+        return [
+            {cle: agreger_avec_ic([par_seed[s][i][cle]['mean'] for s in seeds])
+             for cle in ('pearson_r', 'spearman_r', 'rmse')}
+            for i in range(len(N_values))
+        ]
+
+    resultats_jepa = _agreger_entre_seeds(par_seed_jepa)
+    resultats_gnn = _agreger_entre_seeds(par_seed_gnn)
+
+    n_train = resumes[-1]['n_train']
+    n_val = resumes[-1]['n_val']
+    n_test = resumes[-1]['n_test']
 
     # ── Résultats ──────────────────────────────────────────────────────────
     print(f"\n{'='*70}")
     print(f"  Résultats finaux — {cible_label}")
+    print(f"  Split {args.split} │ {len(seeds)} graine(s) × {n_runs} runs")
     print(f"{'='*70}")
 
     afficher_courbe_ascii(resultats_jepa, resultats_gnn, N_values, n_runs, target_id)
     afficher_tableau(resultats_jepa, resultats_gnn, N_values, n_runs, target_id)
+
+    if len(seeds) > 1:
+        print(f"\n  Intervalles de confiance à 95 % (Student, "
+              f"{len(seeds)} graines de split) — Pearson r")
+        print(f"  {'N':>6}  {'Bio-JEPA':>28}  {'GNN supervisé':>28}")
+        print(f"  {'-'*6}  {'-'*28}  {'-'*28}")
+        for N, rj, rg in zip(N_values, resultats_jepa, resultats_gnn):
+            def _fmt(r):
+                p_ = r['pearson_r']
+                return (f"{p_['mean']:+.3f} [{p_['ci95_low']:+.3f}, "
+                        f"{p_['ci95_high']:+.3f}]")
+            print(f"  {N:>6}  {_fmt(rj):>28}  {_fmt(rg):>28}")
 
     # ── Sauvegarde JSON ────────────────────────────────────────────────────
     if args.save_json:
@@ -997,13 +1026,14 @@ def main():
                 'checkpoint'        : checkpoint_path,
                 'epochs_probe'      : args.epochs_probe,
                 'epochs_supervised' : args.epochs_supervised,
-                'seed'              : cfg_d['seed'],
                 'target'            : target_id,
-                'split'             : f"random {cfg_d['train_ratio']}/{cfg_d['val_ratio']}"
+                'split'             : args.split,
+                'split_ratios'      : f"{cfg_d['train_ratio']}/{cfg_d['val_ratio']}"
                                       f"/{1 - cfg_d['train_ratio'] - cfg_d['val_ratio']:.2f}",
-                'n_train'           : n_train,
-                'n_val'             : n_val,
-                'n_test'            : n_test,
+                'split_seeds'       : seeds,
+                'ic'                : ('Student 95 % sur les graines de split'
+                                       if len(seeds) > 1 else None),
+                'splits'            : resumes,
                 'demo'              : bool(args.demo),
             },
             provenance=construire_provenance(script='few_shot_eval.py',

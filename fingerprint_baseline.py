@@ -59,7 +59,9 @@ from rdkit.Chem import rdFingerprintGenerator
 from scipy import stats
 from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
 
+from data.splits import TYPES_SPLIT, creer_split, resumer_split
 from evaluation.results_io import (
+    agreger_avec_ic,
     construire_provenance,
     construire_resultats,
     point_courbe,
@@ -129,22 +131,12 @@ def charger_molecules(csv_path: str) -> tuple[list[str], np.ndarray]:
 def split_identique(n: int, train_ratio: float, val_ratio: float,
                     seed: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
-    Reproduit le split de ``creer_dataloaders``.
+    Split aléatoire identique à ``creer_dataloaders``.
 
-    ``torch.utils.data.random_split`` tire une ``torch.randperm(n)`` avec le
-    générateur fourni, puis découpe dans cet ordre. On reproduit la même
-    permutation plutôt que de tirer la nôtre, pour que le test set soit
-    exactement celui de ``few_shot_eval.py``.
-
-    Returns:
-        (indices_train, indices_val, indices_test).
+    Conservé pour compatibilité ; délègue à ``data.splits.split_random``.
     """
-    n_train = int(n * train_ratio)
-    n_val = int(n * val_ratio)
-    perm = torch.randperm(n, generator=torch.Generator().manual_seed(seed)).numpy()
-    return (perm[:n_train],
-            perm[n_train:n_train + n_val],
-            perm[n_train + n_val:])
+    from data.splits import split_random
+    return split_random(n, train_ratio, val_ratio, seed)
 
 
 def verifier_split(dataset, idx_train, idx_val, idx_test,
@@ -245,11 +237,15 @@ def experience_fewshot(
     N: int, n_runs: int, modele: str, n_jobs: int, verbose: bool = True,
 ) -> dict:
     """
-    Entraîne le modèle sur N exemples, n_runs fois, et agrège les métriques.
+    Entraîne le modèle sur N exemples, n_runs fois, et moyenne les métriques.
 
     Le tirage des N exemples utilise ``default_rng(42 + run)``, exactement
     comme ``few_shot_eval.py``, donc chaque run voit les mêmes molécules que
-    Bio-JEPA et le GNN supervisé pour ce run.
+    Bio-JEPA et le GNN supervisé pour ce run et ce split.
+
+    Returns:
+        {metrique: moyenne sur les n_runs}. L'agrégation entre graines de
+        split, avec intervalle de confiance, est faite par l'appelant.
     """
     par_run = []
     for run in range(n_runs):
@@ -261,10 +257,9 @@ def experience_fewshot(
         m = calculer_metriques(y_test, reg.predict(X_test))
         par_run.append(m)
         if verbose:
-            print(f"    {modele.upper():>3}  N={N:>5}  run {run + 1}/{n_runs}"
-                  f"  r={m['pearson_r']:+.4f}")
+            print(f"      run {run + 1}/{n_runs}  r={m['pearson_r']:+.4f}")
 
-    return {cle: _agreger(par_run, cle)
+    return {cle: float(np.mean([x[cle] for x in par_run]))
             for cle in ('pearson_r', 'spearman_r', 'rmse', 'mae')}
 
 
@@ -294,7 +289,14 @@ def main() -> int:
     parser.add_argument('--n-values', default='10,50,100,200,500,1000',
                         help='Valeurs de N séparées par des virgules')
     parser.add_argument('--n-runs', type=int, default=5,
-                        help='Sous-échantillonnages par N (défaut: 5)')
+                        help='Sous-échantillonnages par N et par split (défaut: 5)')
+    parser.add_argument('--split', choices=TYPES_SPLIT, default='random',
+                        help="'random' (comme les résultats existants),\n"
+                             "'scaffold' (Bemis-Murcko, dépend de la graine),\n"
+                             "'scaffold_tri' (Bemis-Murcko déterministe)")
+    parser.add_argument('--split-seeds', default='42,43,44,45,46',
+                        help='Graines de split, séparées par des virgules.\n'
+                             "L'IC à 95 %% est calculé sur ces graines (O2).")
     parser.add_argument('--n-jobs', type=int, default=-1,
                         help='Cœurs pour la forêt aléatoire (défaut: tous)')
     parser.add_argument('--verifier-split', action='store_true',
@@ -317,70 +319,107 @@ def main() -> int:
     print(f'  Cible    : {cible_label}')
     print(f'  Features : {nom_fp}, {args.n_bits} bits')
     print(f'  Modèle   : {"Random Forest" if args.model == "rf" else "Gradient Boosting"}')
-    print(f'  N ∈ {N_values}  │  {args.n_runs} runs par N')
+    print(f'  Split    : {args.split}, graines {args.split_seeds}')
+    print(f'  N ∈ {N_values}  │  {args.n_runs} runs par N et par graine')
     print('=' * 70)
 
-    # ── Données et split ───────────────────────────────────────────────────
+    # ── Données ────────────────────────────────────────────────────────────
     smiles, y = charger_molecules(csv_path)
-    idx_train, idx_val, idx_test = split_identique(
-        len(smiles), cfg_d['train_ratio'], cfg_d['val_ratio'], cfg_d['seed'],
-    )
-    print(f"  Train : {len(idx_train):,}  │  Val : {len(idx_val):,} (inutilisé)"
-          f"  │  Test : {len(idx_test):,}")
 
-    if args.verifier_split:
-        from data.chembl_dataset import ChEMBLDataset
-        dataset = ChEMBLDataset(root=cfg_d['root'], csv_path=args.csv,
-                                target_chembl_id=args.target)
-        verifier_split(dataset, idx_train, idx_val, idx_test,
-                       cfg_d['train_ratio'], cfg_d['val_ratio'], cfg_d['seed'])
-
-    # ── Fingerprints ───────────────────────────────────────────────────────
     t0 = time.time()
     X = calculer_ecfp(smiles, args.radius, args.n_bits, args.counts)
-    t_fp = time.time() - t0
-    densite = float((X > 0).mean())
-    print(f"  Fingerprints : {X.shape} en {t_fp:.1f}s "
-          f"({densite:.1%} de bits actifs)")
+    print(f"  Fingerprints : {X.shape} en {time.time() - t0:.1f}s "
+          f"({float((X > 0).mean()):.1%} de bits actifs)")
 
-    X_train, y_train = X[idx_train], y[idx_train]
-    X_test, y_test = X[idx_test], y[idx_test]
+    seeds = [int(g) for g in args.split_seeds.split(',')]
+    if args.split == 'scaffold_tri' and len(seeds) > 1:
+        # Le split déterministe ignore la graine : répéter ne produirait que
+        # cinq fois la même mesure et un IC nul, donc trompeur.
+        print("  ⚠ split 'scaffold_tri' déterministe → une seule graine retenue")
+        seeds = seeds[:1]
 
-    N_values = [N for N in N_values if N <= len(X_train)]
-
-    # ── Boucle few-shot ────────────────────────────────────────────────────
-    resultats = []
+    # ── Boucle : une passe complète par graine de split ────────────────────
+    #   Pour chaque graine : un split, puis n_runs sous-échantillonnages par N.
+    #   On moyenne les runs au sein d'une graine, puis on agrège entre graines
+    #   avec un intervalle de confiance de Student — l'IC décrit donc la
+    #   variabilité due au découpage, ce que demande l'objectif O2.
+    par_seed: dict[int, list[dict]] = {}
+    resumes = []
     t_total = time.time()
-    for N in N_values:
-        print(f"\n  ── N = {N} ──────────────────────────────────────────")
-        t_N = time.time()
-        res = experience_fewshot(X_train, y_train, X_test, y_test,
-                                 N=N, n_runs=args.n_runs, modele=args.model,
-                                 n_jobs=args.n_jobs)
-        resultats.append(res)
-        print(f"    → {nom_fp}+{args.model.upper()}  "
-              f"r={res['pearson_r']['mean']:+.4f}±{res['pearson_r']['std']:.4f}"
-              f"  ρ={res['spearman_r']['mean']:+.4f}"
-              f"  RMSE={res['rmse']['mean']:.4f}"
-              f"  ({time.time() - t_N:.1f}s)")
+
+    for seed in seeds:
+        idx_train, idx_val, idx_test = creer_split(
+            args.split, smiles, cfg_d['train_ratio'], cfg_d['val_ratio'], seed,
+        )
+        resume = resumer_split(smiles, idx_train, idx_val, idx_test)
+        resumes.append({'seed': seed, **resume})
+
+        print(f"\n  ══ Graine de split {seed} ══  "
+              f"train {resume['n_train']:,} │ val {resume['n_val']:,} (inutilisé) "
+              f"│ test {resume['n_test']:,}")
+        print(f"     scaffolds partagés train/test : "
+              f"{resume['scaffolds_partages_train_test']}  │  "
+              f"test de scaffold inédit : "
+              f"{resume['fraction_test_scaffold_inedit']:.1%}")
+
+        if args.verifier_split:
+            if args.split != 'random':
+                print("     (--verifier-split ne s'applique qu'au split random)")
+            else:
+                from data.chembl_dataset import ChEMBLDataset
+                dataset = ChEMBLDataset(root=cfg_d['root'], csv_path=args.csv,
+                                        target_chembl_id=args.target)
+                verifier_split(dataset, idx_train, idx_val, idx_test,
+                               cfg_d['train_ratio'], cfg_d['val_ratio'], seed)
+
+        X_train, y_train = X[idx_train], y[idx_train]
+        X_test, y_test = X[idx_test], y[idx_test]
+        N_utiles = [N for N in N_values if N <= len(X_train)]
+
+        mesures = []
+        for N in N_utiles:
+            print(f"    ── N = {N}")
+            mesures.append(experience_fewshot(
+                X_train, y_train, X_test, y_test, N=N, n_runs=args.n_runs,
+                modele=args.model, n_jobs=args.n_jobs, verbose=False,
+            ))
+            print(f"       r={mesures[-1]['pearson_r']:+.4f}  "
+                  f"ρ={mesures[-1]['spearman_r']:+.4f}  "
+                  f"RMSE={mesures[-1]['rmse']:.4f}")
+        par_seed[seed] = mesures
+        N_values = N_utiles
+
     duree = time.time() - t_total
 
+    # ── Agrégation entre graines, avec IC 95 % ─────────────────────────────
+    resultats = []
+    for i, _N in enumerate(N_values):
+        resultats.append({
+            cle: agreger_avec_ic([par_seed[s][i][cle] for s in seeds])
+            for cle in ('pearson_r', 'spearman_r', 'rmse', 'mae')
+        })
+
     # ── Tableau ────────────────────────────────────────────────────────────
-    print(f"\n{'=' * 70}")
-    print(f"  Résultats — {cible_label}")
-    print(f"{'=' * 70}")
-    print(f"  {'N':>6}  {'Pearson r':>18}  {'Spearman ρ':>18}  {'RMSE':>8}")
-    print(f"  {'-' * 6}  {'-' * 18}  {'-' * 18}  {'-' * 8}")
+    print(f"\n{'=' * 78}")
+    print(f"  Résultats — {cible_label} — split {args.split}, "
+          f"{len(seeds)} graine(s) × {args.n_runs} runs")
+    print(f"{'=' * 78}")
+    entete_ic = 'IC 95 %' if len(seeds) > 1 else '(1 graine)'
+    print(f"  {'N':>6}  {'Pearson r':>10}  {entete_ic:>18}  "
+          f"{'Spearman ρ':>10}  {'RMSE':>8}")
+    print(f"  {'-' * 6}  {'-' * 10}  {'-' * 18}  {'-' * 10}  {'-' * 8}")
     for N, res in zip(N_values, resultats):
-        print(f"  {N:>6}  "
-              f"{res['pearson_r']['mean']:>+9.4f} ± {res['pearson_r']['std']:<6.4f}"
-              f"  {res['spearman_r']['mean']:>+9.4f} ± {res['spearman_r']['std']:<6.4f}"
-              f"  {res['rmse']['mean']:>8.4f}")
+        r = res['pearson_r']
+        ic = (f"[{r['ci95_low']:+.3f}, {r['ci95_high']:+.3f}]"
+              if 'ci95_low' in r else '—')
+        print(f"  {N:>6}  {r['mean']:>+10.4f}  {ic:>18}  "
+              f"{res['spearman_r']['mean']:>+10.4f}  {res['rmse']['mean']:>8.4f}")
     print(f"\n  Temps total : {duree:.1f}s (CPU)")
 
     # ── Sauvegarde ─────────────────────────────────────────────────────────
     if args.save_json:
-        methode = f"{nom_fp.lower().replace('-', '_')}_{args.model}"
+        suffixe = '' if args.split == 'random' else f'_{args.split}'
+        methode = f"{nom_fp.lower().replace('-', '_')}_{args.model}{suffixe}"
         doc = construire_resultats(
             methods={
                 methode: [
@@ -400,14 +439,14 @@ def main() -> int:
                 'n_bits'     : args.n_bits,
                 'counts'     : bool(args.counts),
                 'model'      : args.model,
-                'seed'       : cfg_d['seed'],
                 'target'     : args.target,
-                'split'      : f"random {cfg_d['train_ratio']}/{cfg_d['val_ratio']}"
-                               f"/{1 - cfg_d['train_ratio'] - cfg_d['val_ratio']:.2f}"
-                               f" (identique à few_shot_eval.py)",
-                'n_train'    : int(len(idx_train)),
-                'n_val'      : int(len(idx_val)),
-                'n_test'     : int(len(idx_test)),
+                'split'      : args.split,
+                'split_ratios': f"{cfg_d['train_ratio']}/{cfg_d['val_ratio']}"
+                                f"/{1 - cfg_d['train_ratio'] - cfg_d['val_ratio']:.2f}",
+                'split_seeds': seeds,
+                'ic'         : 'Student 95 % sur les graines de split'
+                               if len(seeds) > 1 else None,
+                'splits'     : resumes,
                 'csv'        : csv_path,
                 'duree_sec'  : round(duree, 1),
             },

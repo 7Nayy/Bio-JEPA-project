@@ -52,6 +52,13 @@ python fingerprint_baseline.py --model gbm \
 # Comparison table across every method evaluated on CHEMBL251
 python scripts/comparer_methodes.py [--metrique rmse] [--markdown]
 
+# Scaffold split + 5 split seeds with 95% CIs (thesis objective O2)
+python fingerprint_baseline.py --split scaffold --split-seeds 42,43,44,45,46 \
+  --save-json results/fingerprint_scaffold_5seeds.json
+python few_shot_eval.py --checkpoint checkpoints/zinc_pretrained.pt \
+  --split scaffold --split-seeds 42,43,44,45,46 \
+  --save-json results/few_shot_scaffold.json
+
 # Few-shot evaluation: Bio-JEPA frozen encoder vs GNN from scratch
 python few_shot_eval.py \
   --checkpoint checkpoints/best_model.pt \
@@ -92,6 +99,7 @@ python app.py
 ### Evaluation
 - **`evaluation/metrics.py`**: `SondeMLP` (2-layer MLP probe on frozen embeddings) + `evaluer_sonde_mlp()` + `calculer_metriques()` (Pearson r, Spearman ρ, RMSE, MAE)
 - **`fingerprint_baseline.py`**: ECFP (Morgan) + RandomForest/GradientBoosting under the *same* few-shot protocol. `split_identique()` replays `torch.randperm` with the same seed, so the test set is bit-for-bit the one `few_shot_eval.py` uses (asserted in `tests/`, and `--verifier-split` cross-checks against `creer_dataloaders` at runtime). No GPU, no checkpoint.
+- **`data/splits.py`**: shared train/val/test splits — `creer_split(type, smiles, ...)` with `random` (replays `creer_dataloaders` exactly), `scaffold` (Bemis-Murcko, groups shuffled by seed, so repeats give a real CI) and `scaffold_tri` (deterministic, MoleculeNet-style). `resumer_split()` reports shared scaffolds and the fraction of test with an unseen scaffold.
 - **`evaluation/results_io.py`**: canonical v2 schema for `results/*.json` — `construire_resultats()`, `sauver_resultats()`, `charger_resultats()` (auto-migrates legacy formats), `extraire_courbe()`, `construire_provenance()`
 - For inference, use `model.encode(batch, encoder='target')` — returns L2-normalized embeddings
 
@@ -129,6 +137,7 @@ from evaluation.results_io import extraire_courbe
 N, means, stds = extraire_courbe('results/few_shot_1000ep.json', 'bio_jepa')
 ```
 
+- `agreger_avec_ic(valeurs)` turns per-seed measurements into `{mean, std, n, ci95_low, ci95_high}` (Student t). With one seed it returns no interval rather than a fake one.
 - Writing results: `construire_resultats()` + `sauver_resultats()`; every file carries a `provenance` block (git commit, dirty flag, timestamp, library versions) for reproducibility (thesis objective O1).
 - Top-level `bio_jepa` / `gnn_supervise` keys are kept as **deprecated aliases** of `methods[...]` so the Colab notebooks keep working.
 - `python scripts/migrer_resultats.py [--dry-run]` rewrites legacy files on disk; `python scripts/verifier_resultats.py [--strict]` validates everything in `results/` and is the check to run in CI.
@@ -151,5 +160,27 @@ Bio-JEPA beats the other *SSL* methods from N ≥ 200, but neither it nor any
 frozen-encoder approach beats ECFP4+RF here. Do not state "pre-training helps"
 without this row in the table. Note this is still the *random* split — the
 scaffold split (O2) is the next thing that could change the ranking.
+
+## Random vs scaffold split (ECFP4+RF, 5 split seeds, Pearson r, 95% CI)
+
+| N | random | scaffold |
+|---|---|---|
+| 10 | 0.307 [0.234, 0.380] | 0.305 [0.162, 0.448] |
+| 50 | 0.523 [0.513, 0.532] | 0.520 [0.464, 0.577] |
+| 100 | 0.578 [0.563, 0.593] | 0.608 [0.554, 0.662] |
+| 200 | 0.634 [0.612, 0.656] | 0.647 [0.596, 0.698] |
+| 500 | 0.708 [0.685, 0.732] | 0.700 [0.647, 0.753] |
+| 1000 | 0.752 [0.729, 0.775] | 0.732 [0.698, 0.765] |
+
+The scaffold split is verified clean: 0 scaffolds shared between train and test,
+100% of test molecules have a scaffold unseen in train. Yet **the fingerprint
+baseline barely degrades** (0.752 → 0.732 at N=1000). What the scaffold split
+*does* change is the spread: confidence intervals are 2–4× wider, so single-seed
+numbers on this dataset are not trustworthy.
+
+This weakens the TD1's premise that random splits are strongly optimistic — at
+least for a fingerprint model on A2A. The open question is whether Bio-JEPA and
+the other graph methods degrade more, which needs a Colab run of
+`few_shot_eval.py --split scaffold` with the real checkpoint.
 
 **Still open on the data itself** (the schema work did not invent values): `few_shot_100ep.json` and `few_shot_transfer.json` were byte-identical before migration — one of the two runs was overwritten and must be regenerated. Their `provenance.avertissement` records this. Legacy files also have `spearman_r`/`rmse` set to `null` (never recorded) and some have `target: null`.
