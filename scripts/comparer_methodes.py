@@ -33,6 +33,8 @@ SOURCES_A2A = [
     ('ECFP4 + Grad. Boosting', 'results/fingerprint_baseline_gbm.json', 'ecfp4_gbm'),
     ('GNN supervisé',          'results/few_shot_1000ep.json', 'gnn_supervise'),
     ('Bio-JEPA',               'results/few_shot_1000ep.json', 'bio_jepa'),
+    ('Bio-JEPA (scaffold)',    'results/few_shot_scaffold.json', 'bio_jepa'),
+    ('GNN sup. (scaffold)',    'results/few_shot_scaffold.json', 'gnn_supervise'),
     ('MolCLR',                 'results/baselines_graphmae_molclr.json', 'molclr_fewshot'),
     ('GraphMAE',               'results/baselines_graphmae_molclr.json', 'graphmae_fewshot'),
     ('AttrMasking',            'results/attrmasking_fewshot.json', 'attrmasking'),
